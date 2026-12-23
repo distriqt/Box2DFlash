@@ -29,7 +29,7 @@
     <!-- Project properties -->
     <property name="project.name" value="box2dflash" />
     <property name="src.loc" location="${basedir}/Source" />
-    <property name="doc.loc" location="${basedir}/Docs" />
+    <property name="doc.loc" location="${basedir}/docs/reference" />
     <property name="package.loc" location="${basedir}/package" />
     <property name="dist.loc" location="${basedir}/dist" />
     <var name="version" value="${version_major}.${version_minor}.${version_build}" />
