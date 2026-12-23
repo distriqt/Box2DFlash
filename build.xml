@@ -28,28 +28,42 @@
 
     <!-- Project properties -->
     <property name="project.name" value="box2dflash" />
-    <property name="project.source.name" value="box2dflash-source" />
     <property name="src.loc" location="${basedir}/Source" />
-    <property name="bin.loc" location="${basedir}/bin" />
     <property name="doc.loc" location="${basedir}/Docs" />
-    <property name="airpackage.loc" location="${basedir}/package" />
+    <property name="package.loc" location="${basedir}/package" />
+    <property name="dist.loc" location="${basedir}/dist" />
     <var name="version" value="${version_major}.${version_minor}.${version_build}" />
 
-    <!-- Reusable macro to stage common AIR package metadata and docs -->
-    <macrodef name="stage-airpackage-common">
-        <attribute name="stagingdir" />
-        <attribute name="template" />
+    <!-- Reusable macro to stage, build, and clean up an AIR package variant -->
+    <macrodef name="build-airpackage">
+        <attribute name="id" />
+        <attribute name="type" />
+        <attribute name="description" />
+        <element name="payload" />
         <sequential>
+            <local name="staging.dir" />
+            <local name="published_date" />
+            <local name="published_time" />
+
+            <property name="staging.dir" location="${dist.loc}/tmp-@{id}" />
             <tstamp>
                 <format property="published_date" pattern="yyyy-MM-dd" timezone="GMT" />
                 <format property="published_time" pattern="HH:mm:00.000" timezone="GMT" />
             </tstamp>
 
+            <echo>[airpackage] Create AIR Package @{id} v${version} (@{type})</echo>
+            <delete dir="${staging.dir}" />
+            <mkdir dir="${dist.loc}" />
+            <mkdir dir="${staging.dir}" />
+
+            <!-- Copy variant-specific payload (e.g. swc/ or src/) -->
+            <payload />
+
             <!-- Copy Docs -->
             <if>
                 <available file="${doc.loc}" type="dir" />
                 <then>
-                    <copy todir="@{stagingdir}/docs">
+                    <copy todir="${staging.dir}/docs">
                         <fileset dir="${doc.loc}" />
                     </copy>
                 </then>
@@ -59,7 +73,7 @@
             <if>
                 <available file="${basedir}/README.md" type="file" />
                 <then>
-                    <copy file="${basedir}/README.md" tofile="@{stagingdir}/README.md" overwrite="true" />
+                    <copy file="${basedir}/README.md" tofile="${staging.dir}/README.md" overwrite="true" />
                 </then>
             </if>
 
@@ -67,12 +81,12 @@
             <if>
                 <available file="${basedir}/LICENSE" type="file" />
                 <then>
-                    <copy file="${basedir}/LICENSE" tofile="@{stagingdir}/LICENSE.md" overwrite="true" />
+                    <copy file="${basedir}/LICENSE" tofile="${staging.dir}/LICENSE.md" overwrite="true" />
                 </then>
                 <elseif>
                     <available file="${basedir}/Examples/License.txt" type="file" />
                     <then>
-                        <copy file="${basedir}/Examples/License.txt" tofile="@{stagingdir}/LICENSE.md" overwrite="true" />
+                        <copy file="${basedir}/Examples/License.txt" tofile="${staging.dir}/LICENSE.md" overwrite="true" />
                     </then>
                 </elseif>
             </if>
@@ -81,20 +95,23 @@
             <if>
                 <available file="${basedir}/CHANGELOG.md" type="file" />
                 <then>
-                    <copy file="${basedir}/CHANGELOG.md" tofile="@{stagingdir}/CHANGELOG.md" overwrite="true" />
+                    <copy file="${basedir}/CHANGELOG.md" tofile="${staging.dir}/CHANGELOG.md" overwrite="true" />
                 </then>
                 <elseif>
                     <available file="${basedir}/changelog.md" type="file" />
                     <then>
-                        <copy file="${basedir}/changelog.md" tofile="@{stagingdir}/CHANGELOG.md" overwrite="true" />
+                        <copy file="${basedir}/changelog.md" tofile="${staging.dir}/CHANGELOG.md" overwrite="true" />
                     </then>
                 </elseif>
             </if>
 
-            <!-- Generate package.json from template -->
-            <copy file="@{template}" tofile="@{stagingdir}/package.json" overwrite="true">
+            <!-- Generate package.json from single parameterized template -->
+            <copy file="${package.loc}/package.tmpl" tofile="${staging.dir}/package.json" overwrite="true">
                 <filterchain>
                     <replacetokens>
+                        <token key="ID" value="@{id}" />
+                        <token key="TYPE" value="@{type}" />
+                        <token key="DESCRIPTION" value="@{description}" />
                         <token key="DATE" value="${published_date}" />
                         <token key="TIME" value="${published_time}" />
                         <token key="VERSION" value="${version}" />
@@ -102,6 +119,16 @@
                     </replacetokens>
                 </filterchain>
             </copy>
+
+            <!-- Build AIR package with apm -->
+            <exec executable="apm" dir="${dist.loc}" failonerror="true">
+                <arg value="build" />
+                <arg value="tmp-@{id}" />
+            </exec>
+
+            <!-- Clean up staging directory -->
+            <delete dir="${staging.dir}" />
+            <echo>[airpackage] Packaged successfully: ${dist.loc}/@{id}_${version}.airpackage</echo>
         </sequential>
     </macrodef>
 
@@ -117,19 +144,14 @@
     </target>
 
     <target name="clean">
-        <delete dir="${bin.loc}" />
-        <delete dir="${airpackage.loc}/tmp" />
-        <delete dir="${airpackage.loc}/tmp-source" />
-        <delete>
-            <fileset dir="${airpackage.loc}" includes="*.airpackage" />
-        </delete>
+        <delete dir="${dist.loc}" />
     </target>
 
     <!-- Compile Box2DFlash AS3 source into a SWC -->
     <target name="swc">
         <fail unless="AIR_HOME" message="AIR_HOME must be set in the environment or user.properties" />
         <echo>[swc] Compiling ${project.name}.swc using AIR SDK at ${AIR_HOME}</echo>
-        <mkdir dir="${bin.loc}" />
+        <mkdir dir="${dist.loc}" />
         <java jar="${AIR_HOME}/lib/compc-cli.jar" fork="true" failonerror="true">
             <jvmarg value="-Xmx512m" />
             <jvmarg value="-Dsun.io.useCanonCaches=false" />
@@ -137,63 +159,31 @@
             <arg value="+configname=air" />
             <arg value="-source-path+=${src.loc}" />
             <arg value="-include-sources+=${src.loc}" />
-            <arg value="-output=${bin.loc}/${project.name}.swc" />
+            <arg value="-output=${dist.loc}/${project.name}.swc" />
         </java>
-        <echo>[swc] Built ${bin.loc}/${project.name}.swc</echo>
+        <echo>[swc] Built ${dist.loc}/${project.name}.swc</echo>
     </target>
 
     <!-- Construct SWC AIR Package -->
     <target name="airpackage_build_swc" depends="swc">
-        <echo>[airpackage] Create AIR Package ${project.name} v${version}</echo>
-
-        <property name="airpackage.loc.tmp" location="${airpackage.loc}/tmp" />
-        <delete dir="${airpackage.loc.tmp}" />
-        <mkdir dir="${airpackage.loc}" />
-        <mkdir dir="${airpackage.loc.tmp}/swc" />
-
-        <!-- Copy SWC -->
-        <copy file="${bin.loc}/${project.name}.swc" todir="${airpackage.loc.tmp}/swc" overwrite="true" />
-
-        <!-- Stage common files and package.json -->
-        <stage-airpackage-common stagingdir="${airpackage.loc.tmp}" template="${airpackage.loc}/package.tmpl" />
-
-        <!-- Build AIR package with apm -->
-        <exec executable="apm" dir="${airpackage.loc}" failonerror="true">
-            <arg value="build" />
-            <arg value="tmp" />
-        </exec>
-
-        <!-- Clean up staging directory -->
-        <delete dir="${airpackage.loc.tmp}" />
-        <echo>[airpackage] Release packaged successfully: ${airpackage.loc}/${project.name}_${version}.airpackage</echo>
+        <build-airpackage id="${project.name}" type="swc" description="Box2DFlash">
+            <payload>
+                <mkdir dir="${staging.dir}/swc" />
+                <copy file="${dist.loc}/${project.name}.swc" todir="${staging.dir}/swc" overwrite="true" />
+            </payload>
+        </build-airpackage>
     </target>
 
     <!-- Construct Source AIR Package -->
     <target name="airpackage_build_source">
-        <echo>[airpackage] Create Source AIR Package ${project.source.name} v${version}</echo>
-
-        <property name="airpackage.loc.tmp.source" location="${airpackage.loc}/tmp-source" />
-        <delete dir="${airpackage.loc.tmp.source}" />
-        <mkdir dir="${airpackage.loc}" />
-        <mkdir dir="${airpackage.loc.tmp.source}/src" />
-
-        <!-- Copy ActionScript source into src/ -->
-        <copy todir="${airpackage.loc.tmp.source}/src">
-            <fileset dir="${src.loc}" />
-        </copy>
-
-        <!-- Stage common files and package.json -->
-        <stage-airpackage-common stagingdir="${airpackage.loc.tmp.source}" template="${airpackage.loc}/package-source.tmpl" />
-
-        <!-- Build AIR package with apm -->
-        <exec executable="apm" dir="${airpackage.loc}" failonerror="true">
-            <arg value="build" />
-            <arg value="tmp-source" />
-        </exec>
-
-        <!-- Clean up staging directory -->
-        <delete dir="${airpackage.loc.tmp.source}" />
-        <echo>[airpackage] Source release packaged successfully: ${airpackage.loc}/${project.source.name}_${version}.airpackage</echo>
+        <build-airpackage id="${project.name}-source" type="src" description="Box2DFlash Source Code Package">
+            <payload>
+                <mkdir dir="${staging.dir}/src" />
+                <copy todir="${staging.dir}/src">
+                    <fileset dir="${src.loc}" />
+                </copy>
+            </payload>
+        </build-airpackage>
     </target>
 
     <!-- Build both SWC and Source AIR packages -->
@@ -202,7 +192,7 @@
     <!-- Publish AIR Packages to GitHub Releases and apm -->
     <target name="airpackage" depends="airpackage_build">
         <property name="packagefile" value="${project.name}_${version}.airpackage" />
-        <property name="packagefile.source" value="${project.source.name}_${version}.airpackage" />
+        <property name="packagefile.source" value="${project.name}-source_${version}.airpackage" />
         <echo message="[airpackage] Deploying to ${github.repo} v${version} (${packagefile}, ${packagefile.source})" />
         <exec executable="gh" failonerror="false">
             <arg value="-R" />
@@ -222,16 +212,16 @@
             <arg value="release" />
             <arg value="upload" />
             <arg value="${version}" />
-            <arg value="${airpackage.loc}/${packagefile}" />
-            <arg value="${airpackage.loc}/${packagefile.source}" />
+            <arg value="${dist.loc}/${packagefile}" />
+            <arg value="${dist.loc}/${packagefile.source}" />
             <arg value="--clobber" />
         </exec>
         <!-- Publish to apm repository -->
-        <exec executable="apm" dir="${airpackage.loc}" failonerror="true">
+        <exec executable="apm" dir="${dist.loc}" failonerror="true">
             <arg value="publish" />
             <arg value="${packagefile}" />
         </exec>
-        <exec executable="apm" dir="${airpackage.loc}" failonerror="true">
+        <exec executable="apm" dir="${dist.loc}" failonerror="true">
             <arg value="publish" />
             <arg value="${packagefile.source}" />
         </exec>
