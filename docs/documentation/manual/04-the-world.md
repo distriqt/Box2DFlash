@@ -127,7 +127,7 @@ Box2DFlash 2.1 also includes convenience query methods:
 
 You can cast a ray between two world points to detect intersecting fixtures:
 
-- `myWorld.RayCast(callback:Function, point1:b2Vec2, point2:b2Vec2):void` — calls `callback(fixture:b2Fixture, point:b2Vec2, normal:b2Vec2, fraction:Number):Number`. Return `0` to terminate immediately, `fraction` to clip the ray to this hit (finding the closest hit), `1` to continue, or `-1` to ignore the fixture.
+- `myWorld.RayCast(callback:Function, point1:b2Vec2, point2:b2Vec2):void` — calls `callback(fixture:b2Fixture, point:b2Vec2, normal:b2Vec2, fraction:Number):Number`. Return `0` to terminate immediately, `fraction` to clip the ray to this hit (finding the closest hit), or `1` to continue with the original ray (ignoring this fixture without clipping). To filter fixtures during a raycast, check the fixture inside this callback and return `1` to skip it.
 - `myWorld.RayCastOne(point1:b2Vec2, point2:b2Vec2):b2Fixture` — returns the closest fixture hit by the ray (or `null`).
 - `myWorld.RayCastAll(point1:b2Vec2, point2:b2Vec2):Vector.<b2Fixture>` — returns all fixtures hit by the ray.
 

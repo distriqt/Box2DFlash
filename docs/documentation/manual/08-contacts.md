@@ -75,7 +75,7 @@ bodiesToDestroy.length = 0;
 
 ## Contact Filtering
 
-For filtering rules beyond `b2FilterData` categories and groups, subclass `b2ContactFilter`, override `ShouldCollide` (and optionally `RayCollide`), and register it via `world.SetContactFilter(myFilter)`.
+For filtering rules beyond `b2FilterData` categories and groups, subclass `b2ContactFilter`, override `ShouldCollide`, and register it via `world.SetContactFilter(myFilter)`. (Note: `b2World.RayCast` does not invoke `b2ContactFilter.RayCollide` in 2.1a; filter raycasts directly in your `RayCast` callback by returning `1` to ignore a fixture.)
 
 The default `b2ContactFilter` implementation uses `b2FilterData`:
 
@@ -100,7 +100,7 @@ public class MyContactFilter extends b2ContactFilter
 }
 ```
 
-> **Note:** For performance, `ShouldCollide` is only called when two fixtures' AABBs begin to overlap (or when `SetFilterData()` / `contact.FlagForFiltering()` triggers re-filtering). For dynamic per-step collision checks (such as one-way platforms), use `PreSolve` with `contact.SetEnabled(false)`.
+> **Note:** For performance, `ShouldCollide` is only called when two fixtures' AABBs begin to overlap, or on the next step after `contact.FlagForFiltering()` is called with at least one parent body active and awake (note that `fixture.SetFilterData()` does not automatically flag existing contacts in 2.1a). For dynamic per-step collision checks (such as one-way platforms), use `PreSolve` with `contact.SetEnabled(false)`.
 
 ---
 

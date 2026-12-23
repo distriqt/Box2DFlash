@@ -32,7 +32,7 @@
     <property name="doc.loc" location="${basedir}/docs/reference" />
     <property name="package.loc" location="${basedir}/package" />
     <property name="dist.loc" location="${basedir}/dist" />
-    <var name="version" value="${version_major}.${version_minor}.${version_build}" />
+    <property name="version" value="${version_major}.${version_minor}.${version_build}" />
 
     <!-- Reusable macro to stage, build, and clean up an AIR package variant -->
     <macrodef name="build-airpackage">

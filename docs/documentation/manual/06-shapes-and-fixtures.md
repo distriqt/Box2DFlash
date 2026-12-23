@@ -75,7 +75,7 @@ When two fixtures have different group indices (or `0`), Box2D falls back to cat
 - Fixtures on the same body never collide with each other.
 - Bodies connected by a joint do not collide unless `jointDef.collideConnected = true`.
 
-To update filtering on an existing fixture at runtime, call `fixture.SetFilterData(filter)` — Box2D automatically marks overlapping contacts for re-filtering.
+To update filtering on an existing fixture at runtime, call `fixture.SetFilterData(filter)`. In Box2DFlash 2.1a, `SetFilterData()` does **not** automatically flag existing overlapping contacts on attached fixtures, so existing contacts keep their previous filtering state until you explicitly call `contact.FlagForFiltering()` on each affected contact in `body.GetContactList()` (with at least one parent body active and awake).
 
 ## Sensors
 
