@@ -204,11 +204,26 @@
                 </not>
             </condition>
         </fail>
+        <exec executable="git" outputproperty="git.head.before" failonerror="true">
+            <arg value="rev-parse" />
+            <arg value="HEAD" />
+        </exec>
         <echo>[git] On '${git.branch}' branch, running git pull...</echo>
         <exec executable="git" failonerror="true">
             <arg value="pull" />
             <arg value="--ff-only" />
         </exec>
+        <exec executable="git" outputproperty="git.head.after" failonerror="true">
+            <arg value="rev-parse" />
+            <arg value="HEAD" />
+        </exec>
+        <fail message="[git] Pulled new commits (${git.head.before} -&gt; ${git.head.after}). Re-run 'ant airpackage' so updated build.xml and config properties are loaded.">
+            <condition>
+                <not>
+                    <equals arg1="${git.head.before}" arg2="${git.head.after}" trim="true" />
+                </not>
+            </condition>
+        </fail>
     </target>
 
     <!-- Publish AIR Packages to GitHub Releases and apm -->
