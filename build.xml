@@ -189,8 +189,30 @@
     <!-- Build both SWC and Source AIR packages -->
     <target name="airpackage_build" depends="airpackage_build_swc,airpackage_build_source" />
 
+    <!-- Ensure we are on main and up-to-date before publishing -->
+    <target name="git_check">
+        <property name="release.branch" value="main" />
+        <exec executable="git" outputproperty="git.branch" failonerror="true">
+            <arg value="rev-parse" />
+            <arg value="--abbrev-ref" />
+            <arg value="HEAD" />
+        </exec>
+        <fail message="[git] Must be on '${release.branch}' branch to publish airpackage (currently on '${git.branch}').">
+            <condition>
+                <not>
+                    <equals arg1="${git.branch}" arg2="${release.branch}" trim="true" />
+                </not>
+            </condition>
+        </fail>
+        <echo>[git] On '${git.branch}' branch, running git pull...</echo>
+        <exec executable="git" failonerror="true">
+            <arg value="pull" />
+            <arg value="--ff-only" />
+        </exec>
+    </target>
+
     <!-- Publish AIR Packages to GitHub Releases and apm -->
-    <target name="airpackage" depends="airpackage_build">
+    <target name="airpackage" depends="git_check,airpackage_build">
         <property name="packagefile" value="${project.name}_${version}.airpackage" />
         <property name="packagefile.source" value="${project.name}-source_${version}.airpackage" />
         <echo message="[airpackage] Deploying to ${github.repo} v${version} (${packagefile}, ${packagefile.source})" />
