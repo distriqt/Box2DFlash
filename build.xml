@@ -189,7 +189,7 @@
     <!-- Build both SWC and Source AIR packages -->
     <target name="airpackage_build" depends="airpackage_build_swc,airpackage_build_source" />
 
-    <!-- Ensure we are on main and up-to-date before publishing -->
+    <!-- Ensure we are on main, clean, and synced with upstream before publishing -->
     <target name="git_check">
         <property name="release.branch" value="main" />
         <exec executable="git" outputproperty="git.branch" failonerror="true">
@@ -201,6 +201,17 @@
             <condition>
                 <not>
                     <equals arg1="${git.branch}" arg2="${release.branch}" trim="true" />
+                </not>
+            </condition>
+        </fail>
+        <exec executable="git" outputproperty="git.status" failonerror="true">
+            <arg value="status" />
+            <arg value="--porcelain" />
+        </exec>
+        <fail message="[git] Working tree is not clean. Commit or stash all changes before publishing.">
+            <condition>
+                <not>
+                    <equals arg1="${git.status}" arg2="" trim="true" />
                 </not>
             </condition>
         </fail>
@@ -224,6 +235,17 @@
                 </not>
             </condition>
         </fail>
+        <exec executable="git" outputproperty="git.upstream" failonerror="true">
+            <arg value="rev-parse" />
+            <arg value="@{upstream}" />
+        </exec>
+        <fail message="[git] Local '${git.branch}' (${git.head.after}) is not in sync with upstream (${git.upstream}). Push your commits before publishing.">
+            <condition>
+                <not>
+                    <equals arg1="${git.head.after}" arg2="${git.upstream}" trim="true" />
+                </not>
+            </condition>
+        </fail>
     </target>
 
     <!-- Publish AIR Packages to GitHub Releases and apm -->
@@ -237,6 +259,8 @@
             <arg value="release" />
             <arg value="create" />
             <arg value="${version}" />
+            <arg value="--target" />
+            <arg value="${git.head.after}" />
             <arg value="--title" />
             <arg value="v${version}" />
             <arg value="--notes" />
