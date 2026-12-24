@@ -1,0 +1,5 @@
+dist/
+user.properties
+*.airpackage
+.DS_Store
+.agents/
